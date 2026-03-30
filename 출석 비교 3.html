@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>출석 관리 시스템</title>
+</head>
+<body>
+
+<h2>📋 신청자 명단 (출석 여부 포함)</h2>
+<ul id="preList"></ul>
+
+<h2>✅ 출석자 명단</h2>
+<ul id="attendList"></ul>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // 🔥 Firebase 설정 (반드시 수정!)
+  const firebaseConfig = {
+    apiKey: "여기에_API_KEY",
+    authDomain: "qr-attendance-manager-752a6.firebaseapp.com",
+    projectId: "qr-attendance-manager-752a6"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  async function loadData() {
+    const preListEl = document.getElementById("preList");
+    const attendListEl = document.getElementById("attendList");
+
+    // 🔥 1. Firestore → 출석자 가져오기
+    const attendSnapshot = await getDocs(collection(db, "attendance"));
+    const attendSet = new Set();
+    const attendUsers = [];
+
+    attendSnapshot.forEach(doc => {
+      const data = doc.data();
+      if (data.studentId) {
+        attendSet.add(data.studentId);
+        attendUsers.push(data);
+      }
+    });
+
+    // 🔥 출석자 리스트 출력
+    attendUsers.forEach(user => {
+      const li = document.createElement("li");
+      li.textContent = `${user.userName} (${user.studentId}) ✔`;
+      li.style.color = "green";
+      attendListEl.appendChild(li);
+    });
+
+    // 🔥 2. Realtime DB → 신청자 가져오기
+    const res = await fetch(
+      "https://qr-attendance-manager-752a6-default-rtdb.firebaseio.com/attendance.json"
+    );
+    const preData = await res.json();
+
+    // 🔥 3. 비교 + 신청자 출력
+    for (let key in preData) {
+      const user = preData[key];
+
+      const isPresent = attendSet.has(user.studentId);
+
+      const li = document.createElement("li");
+
+      li.textContent =
+        `${user.userName} (${user.studentId}) → ` +
+        (isPresent ? "출석 ✔" : "미출석 ❌");
+
+      li.style.color = isPresent ? "green" : "red";
+
+      preListEl.appendChild(li);
+    }
+  }
+
+  loadData();
+</script>
+
+</body>
+</html>
